@@ -1,4 +1,0 @@
-# Wokwi Library List (https://docs.wokwi.com/guides/libraries)
-# WiFi, HTTPClient y Wire ya vienen con el núcleo del ESP32: no se listan.
-Adafruit SSD1306
-Adafruit GFX Library

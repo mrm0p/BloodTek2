@@ -2,7 +2,7 @@
 python-dotenv se saltan solas si no están instalados).
 
 REESCRITO (5-dic-2026, cierre del proyecto) para el formato nuevo: JSON por serie, field1-field5,
-puente en puente/, firmware en firmware_uno/ y wokwi_esp32/. Nunca tocan la caché SQLite real ni
+puente en puente/, firmware en firmware_uno/ y wokwi_micropython/. Nunca tocan la caché SQLite real ni
 los archivos de datos/: todo se hace en carpetas temporales.
 
     python -m unittest discover -s tests -v        (o ./iniciar.sh --comprobar / COMPROBAR.bat)
@@ -42,11 +42,12 @@ from servidor.nube import LectorThingSpeak  # noqa: E402
 
 
 def claves_privadas():
-    """Write API Keys reales, leídas de los archivos privados (.env y wokwi_esp32/secrets.h, ambos en
+    """Write API Keys reales, leídas de los archivos privados (.env y la copia archivada de secrets.h, ambos en
     .gitignore). No se escriben aquí: este archivo sí se versiona."""
     claves = set()
     for ruta, patron in ((ROOT / '.env', r'(?m)^\s*THINGSPEAK_KEY\s*=\s*([A-Z0-9]{16})\s*$'),
-                         (ROOT / 'wokwi_esp32' / 'secrets.h', r'THINGSPEAK_WRITE_KEY\s+"([A-Z0-9]{16})"')):
+                         (ROOT / '_archivo' / 'wokwi_esp32_cpp' / 'secrets.h',  # NUEVO: version C++ archivada
+                          r'THINGSPEAK_WRITE_KEY\s+"([A-Z0-9]{16})"')):
         if ruta.exists():
             claves.update(re.findall(patron, ruta.read_text(encoding='utf-8-sig', errors='ignore')))
     return claves
@@ -54,8 +55,8 @@ def claves_privadas():
 
 CABECERA = ROOT / 'firmware_uno' / 'include' / 'bloodtek_comun.h'
 MAIN_UNO = ROOT / 'firmware_uno' / 'src' / 'main.cpp'
-SKETCH_ESP32 = ROOT / 'wokwi_esp32' / 'sketch.ino'
-DIAGRAMA = ROOT / 'wokwi_esp32' / 'diagram.json'
+MAIN_WOKWI = ROOT / 'wokwi_micropython' / 'main.py'  # NUEVO: version oficial de Wokwi (MicroPython)
+DIAGRAMA = ROOT / 'wokwi_micropython' / 'diagram.json'  # NUEVO
 
 
 def entrada(id_=1, fuente='wokwi', fecha=None, **campos):
@@ -107,6 +108,15 @@ def cargar_modulo(nombre, ruta):
 
 
 # =============================================================================== panel: validación
+class TestCamposThingSpeak(unittest.TestCase):  # NUEVO
+    def test_codigos_field3_field4_field5(self):  # NUEVO: mismo formato en el canal 1 y el canal 2
+        casos = {(40, 0): (0, 1, 1), (100, 10): (1, 1, 0), (150, 10): (2, 1, 1),  # NUEVO
+                 (100, 40): (1, 2, 1), (140, 39): (1, 1, 0)}  # NUEVO
+        for (glu, bac), esperado in casos.items():  # NUEVO
+            c = datos.campos_thingspeak(datos.construir_lectura('bloodtek-sim', 1, 0, glu, bac, True))  # NUEVO
+            self.assertEqual((c['field3'], c['field4'], c['field5']), esperado, (glu, bac))  # NUEVO
+
+
 class TestValidacionPanel(unittest.TestCase):
     def test_valida_los_cinco_campos(self):
         d = validar_lectura(entrada(fuente='arduino', field1='213', field2='16', field3='2', field4='1', field5='1'), 'arduino')
@@ -788,15 +798,11 @@ class TestFirmware(unittest.TestCase):
     def setUpClass(cls):
         cls.cabecera = CABECERA.read_text(encoding='utf-8')
         cls.uno = MAIN_UNO.read_text(encoding='utf-8')
-        cls.esp = SKETCH_ESP32.read_text(encoding='utf-8')
+        cls.esp = MAIN_WOKWI.read_text(encoding='utf-8')  # NUEVO
         cls.uno_codigo = sin_comentarios_c(cls.uno)
-        cls.esp_codigo = sin_comentarios_c(cls.esp)
 
-    def test_cabecera_comun_identica_en_las_dos_carpetas(self):
-        self.assertEqual(CABECERA.read_bytes(), (ROOT / 'wokwi_esp32' / 'bloodtek_comun.h').read_bytes(),
-                         'copia firmware_uno/include/bloodtek_comun.h en wokwi_esp32/')
+    def test_cabecera_comun_incluida_en_el_uno(self):  # NUEVO: ya no hay copia en Wokwi (MicroPython)
         self.assertIn('#include "bloodtek_comun.h"', self.uno)
-        self.assertIn('#include "bloodtek_comun.h"', self.esp)
 
     def test_mismos_umbrales_y_rangos_que_python(self):
         c = constantes_c(self.cabecera)
@@ -839,7 +845,7 @@ class TestFirmware(unittest.TestCase):
 
     def test_uno_pines_interrupcion_y_temporizadores(self):
         for patron in (r'PIN_GLUCOSA\s*=\s*A0', r'PIN_BACTERIAS\s*=\s*A1', r'PIN_LED_ROJO\s*=\s*7', r'PIN_LED_AMARILLO\s*=\s*6',
-                       r'PIN_LED_VERDE\s*=\s*5', r'PIN_BOTON\s*=\s*3', r'OLED_DIRECCION\s*=\s*0x3C', r'#include <Arduino\.h>',
+                       r'PIN_LED_VERDE\s*=\s*5', r'PIN_BOTON\s*=\s*2', r'OLED_DIRECCION\s*=\s*0x3C', r'#include <Arduino\.h>',
                        r'attachInterrupt\(digitalPinToInterrupt\(PIN_BOTON\),\s*alPulsarBoton,\s*FALLING\)',
                        r'pinMode\(PIN_BOTON,\s*INPUT_PULLUP\)', r'imprimirJson\(Serial,\s*F\("bloodtek-uno"\)'):
             self.assertRegex(self.uno_codigo, patron)
@@ -858,22 +864,21 @@ class TestFirmware(unittest.TestCase):
         for texto in re.findall(r'Serial\.print(?:ln)?\(\s*"', self.uno_codigo):
             self.fail('texto sin F(): ' + texto)
 
-    def test_esp32_wifi_thingspeak_y_pines_seguros(self):
-        for patron in (r'PIN_GLUCOSA\s*=\s*34', r'PIN_BACTERIAS\s*=\s*35', r'analogReadResolution\(12\)', r'>> 2',
-                       r'"Wokwi-GUEST"', r'WIFI_CANAL\s*=\s*6', r'WiFi\.begin\(WIFI_RED,\s*WIFI_CLAVE,\s*WIFI_CANAL\)',
-                       r'"http://api\.thingspeak\.com/update"', r'MIN_ENTRE_ENVIOS_MS\s*=\s*15000UL', r'#include "secrets\.h"',
-                       r'attachInterrupt\(digitalPinToInterrupt\(PIN_BOTON\),\s*alPulsarBoton,\s*FALLING\)',
-                       r'imprimirJson\(Serial,\s*F\("bloodtek-wokwi"\)', r'PIN_SDA\s*=\s*21', r'PIN_SCL\s*=\s*22',
-                       r'field1=%d&field2=%d&field3=%u&field4=%u&field5=%d'):
-            self.assertRegex(self.esp_codigo, patron)
-        pines = {n: int(v) for n, v in re.findall(r'const uint8_t (PIN_\w+)\s*=\s*(\d+);', self.esp_codigo)}
-        for nombre in ('PIN_LED_ROJO', 'PIN_LED_AMARILLO', 'PIN_LED_VERDE', 'PIN_BOTON'):
-            self.assertNotIn(pines[nombre], (0, 2, 12, 15) + tuple(range(34, 40)), nombre)
-        self.assertNotRegex(self.esp_codigo, r'\bdelay\s*\(\s*\d{3,}')     # nada de delay() largos
-        self.assertNotRegex(self.esp_codigo, r'while\s*\(\s*WiFi\.status\(\)')   # Wi-Fi sin bloquear
+    def test_wokwi_micropython_wifi_thingspeak_y_pines(self):  # NUEVO
+        for patron in (r"ADC\(Pin\(34\)\)", r"ADC\(Pin\(35\)\)", r"ADC\(Pin\(32\)\)", r"led_v=Pin\(13,", r"led_a=Pin\(12,",
+                       r"led_r=Pin\(14,", r"PWM\(Pin\(27\),freq=2000,duty=0\)", r"scl=Pin\(22\),sda=Pin\(21\)",
+                       r"HOST = 'http://api\.thingspeak\.com/update'", r"INTERVALO_MS = 30000", r"REINTENTO_MS = 60000",
+                       r"MIN_ENTRE_ENVIOS_MS = 15000", r"WRITE_API_KEY = 'PEGA_AQUI_WRITE_KEY_CANAL2'",
+                       r"&field5=\{\}'", r"\[THINGSPEAK\] Guardado entry_id=\{\} glucosa=\{\} bacterias=\{\}",
+                       r"\[THINGSPEAK\] Rechazado: ", r"\[THINGSPEAK\] Error de red:", r"\[WIFI\] Sin conexion", r"'SIN WIFI'",
+                       r"'BLOODTEK - WOKWI'", r"'INF:\{\} %'"):
+            self.assertRegex(self.esp, patron)
+        self.assertNotRegex(self.esp, r'field[6-8]')
+        self.assertNotRegex(self.esp, r'sleep_ms\(\s*\d{3,}')            # nada de pausas largas
+        self.assertNotRegex(self.esp, r'def (clasificar|construir_url|enviar)\([^)]*\bi\b')   # la infección no cuenta
 
     def test_sin_infeccion_ni_esp01_en_el_codigo_nuevo(self):
-        for carpeta in ('firmware_uno', 'wokwi_esp32', 'puente', 'simulacion'):
+        for carpeta in ('firmware_uno', 'puente', 'simulacion'):  # NUEVO: wokwi_micropython muestra la infección en la OLED
             for ruta in (ROOT / carpeta).rglob('*'):
                 if ruta.is_file() and '.pio' not in ruta.parts and ruta.suffix in ('.h', '.cpp', '.ino', '.py', '.json', '.ini', '.txt'):
                     texto = ruta.read_text(encoding='utf-8').lower()
@@ -884,8 +889,6 @@ class TestFirmware(unittest.TestCase):
         for patron in (r'board\s*=\s*uno', r'framework\s*=\s*arduino', r'monitor_speed\s*=\s*9600',
                        r'adafruit/Adafruit SSD1306', r'adafruit/Adafruit GFX Library'):
             self.assertRegex(ini, patron)
-        librerias = (ROOT / 'wokwi_esp32' / 'libraries.txt').read_text(encoding='utf-8').splitlines()
-        self.assertEqual([l for l in librerias if l and not l.startswith('#')], ['Adafruit SSD1306', 'Adafruit GFX Library'])
 
 
 # =============================================================================== diagrama de Wokwi
@@ -917,51 +920,44 @@ class TestDiagramaWokwi(unittest.TestCase):
     def mismo(self, a, b):
         return self.raiz(a) == self.raiz(b)
 
-    def test_placa_y_potenciometros_en_adc1_a_3v3(self):
-        self.assertEqual(self.partes['esp']['type'], 'wokwi-esp32-devkit-v1')
-        for pot, pin in (('potGlucosa', 'esp:D34'), ('potBacterias', 'esp:D35')):
-            self.assertEqual(self.partes[pot]['type'], 'wokwi-potentiometer')
+    def test_placa_y_potenciometros_a_3v3(self):  # NUEVO: diagrama MicroPython
+        self.assertEqual(self.partes['esp']['type'], 'board-esp32-devkit-c-v4')
+        self.assertEqual(self.partes['esp']['attrs'].get('env'), 'micropython')
+        for pot, pin in (('potGlucosa', 'esp:34'), ('potBacterias', 'esp:35'), ('potInfeccion', 'esp:32')):
             self.assertTrue(self.mismo(pot + ':SIG', pin), pot)
             self.assertTrue(self.mismo(pot + ':VCC', 'esp:3V3'), pot)
-            self.assertFalse(self.mismo(pot + ':VCC', 'esp:VIN'), pot + ' a 5 V')
             self.assertTrue(self.mismo(pot + ':GND', 'esp:GND.1'), pot)
         self.assertFalse(self.mismo('esp:3V3', 'esp:GND.1'))
 
-    def test_leds_con_220_ohm_y_pines_del_sketch(self):
-        sketch = sin_comentarios_c(SKETCH_ESP32.read_text(encoding='utf-8'))
-        pines = {n: int(v) for n, v in re.findall(r'const uint8_t (PIN_\w+)\s*=\s*(\d+);', sketch)}
-        for led, color, constante in (('ledRojo', 'red', 'PIN_LED_ROJO'), ('ledAmarillo', 'yellow', 'PIN_LED_AMARILLO'),
-                                      ('ledVerde', 'green', 'PIN_LED_VERDE')):
+    def test_leds_con_220_ohm(self):  # NUEVO: verde 13, amarillo 12, rojo 14
+        for led, color, pin in (('ledVerde', 'green', 13), ('ledAmarillo', 'yellow', 12), ('ledRojo', 'red', 14)):
             self.assertEqual(self.partes[led]['attrs']['color'], color)
-            resistencias = [p for p in self.partes.values() if p['type'] == 'wokwi-resistor'
-                            and (self.mismo(p['id'] + ':1', led + ':A') or self.mismo(p['id'] + ':2', led + ':A'))]
-            self.assertEqual(len(resistencias), 1, led)
-            r = resistencias[0]
-            self.assertEqual(r['attrs']['value'], '220')
-            otra = r['id'] + (':2' if self.mismo(r['id'] + ':1', led + ':A') else ':1')
-            self.assertTrue(self.mismo(otra, 'esp:D{}'.format(pines[constante])), led)
-            self.assertTrue(self.mismo(led + ':C', 'esp:GND.2'), led)
+            r = 'r' + led[3:]
+            self.assertEqual(self.partes[r]['attrs']['value'], '220')
+            self.assertTrue(self.mismo(r + ':1', 'esp:{}'.format(pin)), led)
+            self.assertTrue(self.mismo(r + ':2', led + ':A'), led)
+            self.assertTrue(self.mismo(led + ':C', 'esp:GND.1'), led)
 
-    def test_boton_y_oled(self):
-        sketch = sin_comentarios_c(SKETCH_ESP32.read_text(encoding='utf-8'))
-        boton = int(re.search(r'PIN_BOTON\s*=\s*(\d+)', sketch).group(1))
-        self.assertTrue(self.mismo('boton:1.r', 'esp:D{}'.format(boton)))
-        self.assertTrue(self.mismo('boton:2.r', 'esp:GND.1'))
-        self.assertFalse(self.mismo('boton:1.l', 'boton:2.l'))
-        self.assertEqual(self.partes['oled']['type'], 'board-ssd1306')
-        for pin_oled, pin_esp in (('SDA', 'D21'), ('SCL', 'D22'), ('VCC', '3V3'), ('GND', 'GND.1')):
-            self.assertTrue(self.mismo('oled:' + pin_oled, 'esp:' + pin_esp), pin_oled)
+    def test_zumbador_y_oled(self):  # NUEVO
+        self.assertTrue(self.mismo('buzzer1:2', 'esp:27'))
+        self.assertTrue(self.mismo('buzzer1:1', 'esp:GND.1'))
+        self.assertEqual(self.partes['oled1']['type'], 'board-ssd1306')
+        for pin_oled, pin_esp in (('SDA', '21'), ('SCL', '22'), ('VCC', '3V3'), ('GND', 'GND.1')):
+            self.assertTrue(self.mismo('oled1:' + pin_oled, 'esp:' + pin_esp), pin_oled)
 
-    def test_etiquetas_y_cables_ortogonales(self):
-        textos = [p['attrs']['text'] for p in self.d['parts'] if p['type'] == 'wokwi-text']
-        componentes = [p for p in self.d['parts'] if p['type'] not in ('wokwi-text',)]
-        self.assertGreaterEqual(len(textos), len(componentes) - 3)    # cada componente con su rótulo (las R: «220 Ω»)
-        for nombre in ('Glucosa GPIO34', 'Bacterias GPIO35', 'LED rojo GPIO25', 'LED amarillo GPIO26', 'LED verde GPIO27',
-                       'Botón GPIO13', 'OLED SSD1306 0x3C', 'ESP32 DevKit v1'):
-            self.assertIn(nombre, textos)
-        for conexion in self.d['connections']:
-            for paso in conexion[3]:
-                self.assertRegex(paso, r'^[hv]-?\d+(\.\d+)?$|^\*$', conexion[:2])
+    def test_logica_micropython_igual_que_python(self):  # NUEVO: mismas reglas que el canal 1
+        import ast
+        arbol = ast.parse(MAIN_WOKWI.read_text(encoding='utf-8'))
+        funciones = [n for n in arbol.body if isinstance(n, ast.FunctionDef)
+                     and n.name in ('nivel_glucosa', 'nivel_bacterias', 'clasificar', 'construir_url')]
+        espacio = {'HOST': 'http://x/update', 'WRITE_API_KEY': 'K'}
+        exec(compile(ast.Module(body=funciones, type_ignores=[]), 'main.py', 'exec'), espacio)
+        for g in range(40, 251):
+            for b in range(0, 101):
+                esperado = datos.campos_thingspeak(datos.construir_lectura('bloodtek-sim', 1, 0, g, b, True))
+                url = 'http://x/update?api_key=K&' + '&'.join('{}={}'.format(k, v) for k, v in esperado.items())
+                self.assertEqual(espacio['construir_url'](g, b), url, (g, b))
+                self.assertEqual(('normal', 'alerta', 'critico')[espacio['clasificar'](g, b)], datos.estado_general(g, b), (g, b))
 
 
 # =============================================================================== simulador
@@ -1030,12 +1026,12 @@ class TestSimulador(unittest.TestCase):
 
 # =============================================================================== seguridad y lanzadores
 class TestSeguridadYLanzadores(unittest.TestCase):
-    IGNORADOS = ('.env', '.env.txt', 'config.local.json', 'wokwi_esp32/secrets.h')
+    IGNORADOS = ('.env', '.env.txt', 'config.local.json')  # NUEVO
     CARPETAS_IGNORADAS = ('.venv', '_archivo', 'datos', '.pio', '__pycache__', '.git')
 
     def test_gitignore_protege_claves_y_datos(self):
         reglas = (ROOT / '.gitignore').read_text(encoding='utf-8').splitlines()
-        for regla in ('.env', 'wokwi_esp32/secrets.h', 'config.local.json', 'datos/*', '_archivo/', '.pio/', '.venv/'):
+        for regla in ('.env', 'config.local.json', 'datos/*', '_archivo/', '.pio/', '.venv/'):  # NUEVO: sin wokwi_esp32/secrets.h
             self.assertIn(regla, reglas)
 
     def test_ninguna_write_key_en_archivos_versionados(self):
@@ -1055,8 +1051,7 @@ class TestSeguridadYLanzadores(unittest.TestCase):
     def test_plantillas_vacias(self):
         env = (ROOT / '.env.example').read_text(encoding='utf-8')
         self.assertRegex(env, r'(?m)^THINGSPEAK_KEY=$')
-        ejemplo = (ROOT / 'wokwi_esp32' / 'secrets.example.h').read_text(encoding='utf-8')
-        self.assertIn('#define THINGSPEAK_WRITE_KEY "PEGA_AQUI', ejemplo)
+        self.assertIn("WRITE_API_KEY = 'PEGA_AQUI", MAIN_WOKWI.read_text(encoding='utf-8'))  # NUEVO
 
     def test_lanzadores_y_requisitos(self):
         self.assertIn('puente/puente_usb_thingspeak.py', (ROOT / 'iniciar.sh').read_text(encoding='utf-8'))

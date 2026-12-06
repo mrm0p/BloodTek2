@@ -2,18 +2,18 @@
 
 <!-- NUEVO (5-dic-2026, cierre del proyecto): sustituye a GUIA_ARRANQUE.md (archivado en _archivo/cierre_20261205/). -->
 
-Tres guías, en este orden: **6.1 ThingSpeak** (una sola vez), **6.2 Wokwi** (versión B, ESP32) y
+Tres guías, en este orden: **6.1 ThingSpeak** (una sola vez), **6.2 Wokwi** (versión B, ESP32 MicroPython) y
 **6.3 Laptop** (versión A, Arduino Uno por USB). Las instrucciones valen para Linux y Windows; donde
 cambian, se indican las dos.
 
 | Canal | Lo escribe | Channel ID | Dónde va su Write API Key | Dónde va su Read API Key |
 |---|---|---|---|---|
 | 1 «BloodTek Arduino» | puente USB (laptop) | 3610496 | `.env` → `THINGSPEAK_KEY=` | `config.local.json` (ya está) |
-| 2 «BloodTek Wokwi» | ESP32 en Wokwi | 3610920 | `secrets.h` en Wokwi → `THINGSPEAK_WRITE_KEY` | `config.local.json` (ya está) |
+| 2 «BloodTek WOKWI» | ESP32 MicroPython en Wokwi | 3610920 | `main.py` **solo en Wokwi** → `WRITE_API_KEY` | `config.local.json` (ya está) |
 
 > Las **Write API Keys** nunca van en archivos que se suben a GitHub, en capturas del informe ni en
-> un proyecto de Wokwi compartido. `.env`, `config.local.json` y `wokwi_esp32/secrets.h` están en
-> `.gitignore`.
+> un proyecto de Wokwi compartido. `.env` y `config.local.json` están en
+> `.gitignore`; en el repositorio `main.py` lleva siempre `PEGA_AQUI_WRITE_KEY_CANAL2`.
 
 ---
 
@@ -38,7 +38,7 @@ Si el canal tenía Field 6 a 8 de una versión anterior, desmárcalos.
 
 **3. Copia las claves.** Pestaña **API Keys** de cada canal:
 - **Write API Key**: la del canal 1 va al `.env` de la laptop (guía 6.3, paso 3); la del canal 2, al
-  `secrets.h` de Wokwi (guía 6.2, paso 4).
+  `main.py` de Wokwi (guía 6.2, paso 4).
 - **Read API Keys** y **Channel ID**: ya están en `config.local.json`; el panel web los usa para leer.
 - Si alguna Write API Key estuvo alguna vez en un archivo compartido (por ejemplo, un sketch viejo
   que se pasó por WhatsApp o se subió a GitHub), pulsa **Generate New Write API Key** y usa la nueva.
@@ -87,51 +87,50 @@ Compartir la vista **nunca** comparte la Write API Key.
 
 ---
 
-## 6.2 Wokwi (versión B: ESP32 con Wi-Fi)
+## 6.2 Wokwi (versión B: ESP32 MicroPython con Wi-Fi)
 
-**1. Entra en https://wokwi.com** e inicia sesión (hace falta para guardar el proyecto).
+<!-- NUEVO (6-dic-2026): la versión oficial es MicroPython (wokwi_micropython/); la C++ se archivó. -->
 
-**2. Crea el proyecto:** **New Project → ESP32** (plantilla «ESP32»). Se abre con `sketch.ino` y
-`diagram.json`.
+**1. Abre el proyecto** https://wokwi.com/projects/481988403716087809 con tu sesión iniciada. Si
+empiezas de cero: **New Project → MicroPython on ESP32**.
 
-**3. Pega los archivos** de la carpeta `wokwi_esp32/` del proyecto:
-1. `sketch.ino`: borra todo lo que trae y pega el contenido del nuestro.
-2. `diagram.json`: lo mismo. El circuito aparece ya montado, con rótulos.
-3. Con la flecha **▾** junto a las pestañas → **New file…** crea `bloodtek_comun.h` y pega su contenido.
-4. Crea `libraries.txt` y pega su contenido (Adafruit SSD1306 y Adafruit GFX Library). Wokwi instala
-   las bibliotecas al compilar.
-5. Crea `secrets.h` (ver el paso siguiente).
+**2. Pega los archivos** de la carpeta `wokwi_micropython/`. En cada pestaña, borra lo que haya y
+pega el contenido:
+1. `main.py`: el programa (sensores, LEDs, zumbador, OLED y envío a ThingSpeak).
+2. `red.py`: la conexión a `Wokwi-GUEST`. Si no existe, créala con **▾ → New file…**.
+3. `diagram.json`: el circuito.
+   - Potenciómetros: GPIO34 glucosa, GPIO35 bacterias y GPIO32 infección.
+   - LEDs: verde 13, amarillo 12 y rojo 14.
+   - Zumbador: 27.
+   - OLED: SDA 21 y SCL 22.
 
-**4. La clave del canal 2:** en la pestaña `secrets.h` pega el contenido de `secrets.example.h` y
-cambia el texto entre comillas por la **Write API Key del canal 2**:
+**3. Comprueba el circuito:** debe verse completo, con los tres potenciómetros, los tres LEDs, el
+zumbador y la OLED.
 
-```c
-#define THINGSPEAK_WRITE_KEY "XXXXXXXXXXXXXXXX"
-```
+**4. La clave del canal 2:** en `main.py` cambia `WRITE_API_KEY = 'PEGA_AQUI_WRITE_KEY_CANAL2'` por
+la **Write API Key del canal 2**. Si dejas el texto de ejemplo, el programa funciona pero no publica:
+avisa `[THINGSPEAK] Configura WRITE_API_KEY del canal Wokwi`.
 
-Sin `secrets.h` el sketch también compila: imprime el JSON y avisa `[WARN] Falta THINGSPEAK_WRITE_KEY`.
+**5. Ejecuta:** pulsa **▶**. En el Monitor Serie debe salir:
+1. `[WIFI] Conectado 10.x.x.x`.
+2. Un envío nada más arrancar: `[THINGSPEAK] Guardado entry_id=N glucosa=G bacterias=B`.
+3. Después, un envío cada 30 s.
 
-**5. Ejecuta:** botón verde **▶** (*Start the simulation*). En el **Monitor Serie** (abajo) debe salir:
-- `[INFO] Conectando a Wokwi-GUEST...` y, a los pocos segundos, `[INFO] Wi-Fi conectado. IP: ...`;
-- cada 30 s, una línea JSON y `[INFO] ThingSpeak guardo la entrada #N`.
+Si ThingSpeak no acepta el envío, sale `[THINGSPEAK] Rechazado: 0`. Revisa la clave y espera 60 s.
+Deja la pestaña visible: en segundo plano los 30 s se alargan.
 
-Deja la pestaña **visible**: si el navegador la pone en segundo plano o la velocidad de la simulación
-(arriba a la derecha) baja del 100 %, los 30 s se alargan.
+**6. Interactúa:** arrastra los potenciómetros. La OLED muestra GLU, BAC, INF y el estado, y
+«SIN WIFI» si no hay conexión. La infección solo se muestra: no cambia el estado ni se publica. Solo
+se enciende un LED a la vez y el zumbador pita solo en CRÍTICO.
 
-**6. Interactúa:** haz clic en un potenciómetro y arrástralo para girarlo (los valores salen en la
-OLED); pulsa el botón azul para APAGAR o ENCENDER; escribe `w` en el Monitor Serie para simular la
-caída del Wi-Fi (y otra `w` para devolverlo).
+**7. Verifica el canal 2:** abre https://api.thingspeak.com/channels/3610920/feeds.json?results=10.
+Cada entrada tiene field1–field5. En el panel web (guía 6.3, paso 9) elige la fuente «Wokwi».
 
-**7. Verifica el canal 2** en ThingSpeak → **Private View**: el número de entradas sube cada 30 s y
-los widgets cambian. En el panel web (guía 6.3, paso 9) elige la fuente «Wokwi».
-
-**8. Guarda el proyecto y déjalo privado.** Pulsa **Save** (o Ctrl+S) y ponle nombre.
-- Si tu cuenta de Wokwi permite marcar el proyecto como **privado** (en el menú del proyecto o en
-  *Settings*), márcalo.
-- Si **no** lo permite, cualquiera con el enlace ve los archivos, `secrets.h` incluido. En ese caso,
-  antes de compartir el enlace (con el profesor, en el informe), cambia la clave de `secrets.h` por el
-  texto de ejemplo y guarda. Si ya se compartió con la clave dentro, regenera la Write API Key del
-  canal 2 (guía 6.1, paso 3).
+**8. Guarda el proyecto y protege la clave.** Pulsa **Save**.
+- Si tu cuenta permite proyectos **privados**, márcalo como privado.
+- Si **no** lo permite, cualquiera con el enlace ve `main.py` con la clave dentro. Antes de compartir
+  el enlace, vuelve a poner `PEGA_AQUI_WRITE_KEY_CANAL2` y guarda.
+- Si ya se compartió con la clave dentro, regenera la Write API Key del canal 2 (guía 6.1, paso 3).
 
 ---
 
@@ -204,7 +203,7 @@ THINGSPEAK_KEY=XXXXXXXXXXXXXXXX
   vuelve a iniciar sesión.
 
 **6. (Opcional) Míralo en el Monitor Serie** a **9600** baudios: `[INFO] RAM libre: ...` y una línea
-JSON cada 30 s. Gira los potenciómetros y pulsa el botón D3.
+JSON cada 30 s. Gira los potenciómetros y pulsa el botón D2.
 
 **7. Cierra el Monitor Serie** (PlatformIO: papelera de su terminal; Arduino IDE: cierra la pestaña
 *Monitor Serie*). Un puerto USB solo lo puede abrir **un** programa a la vez: con el monitor abierto

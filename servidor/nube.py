@@ -44,6 +44,7 @@ class LectorThingSpeak:
         self._parar = threading.Event()  # NUEVO
         self._hilo = None  # NUEVO
         self.reloj = None  # NUEVO (M3): {'desfase_seg', 'fuera_de_hora', ...} tras la primera respuesta
+        self.aviso_formato = set()  # NUEVO: canales que ya avisaron de entradas con formato anterior
 
     def _leer(self, fuente):
         conf = self.config['thingspeak'][fuente]
@@ -64,11 +65,15 @@ class LectorThingSpeak:
         feeds = payload.get('feeds')
         if not isinstance(feeds,list): raise ValueError('Sin lista feeds')
         validos=[]
+        ignoradas=0  # NUEVO
         for f in feeds:
             try:
                 validos.append(validar_lectura(f,fuente))
             except ValueError:
-                continue  # ignorar actualizaciones incompletas o mal formadas
+                ignoradas+=1  # NUEVO: entradas viejas (con infeccion) o incoherentes
+        if ignoradas and fuente not in self.aviso_formato:  # NUEVO: un solo aviso por canal y arranque
+            self.aviso_formato.add(fuente)  # NUEVO
+            almacen.agregar_evento(fuente,'AVISO','Entradas con formato anterior ignoradas ({})'.format(ignoradas))  # NUEVO
         validos.sort(key=lambda d:(d['fecha_utc'],d['entry_id']))  # NUEVO: la ultima es la mas nueva POR FECHA
         if validos: almacen.agregar_lecturas(fuente,validos)
         return {'ultima':validos[-1] if validos else None,'historial':validos[-45:],
@@ -116,7 +121,11 @@ class LectorThingSpeak:
                 estado={**prev,'error': f'{type(error).__name__}: {str(error)[:160]}','configurado':True}  # NUEVO
                 # Mantener las ultimas lecturas COMO CACHE, nunca indicar que se recibieron nuevas.
                 if not prev.get('error'):
-                    almacen.agregar_evento(fuente,'AVISO','Error al consultar ThingSpeak: '+str(error)[:100])
+                    if isinstance(error,HTTPError) and error.code in (400,401,404):  # NUEVO: canal o Read Key mal
+                        almacen.agregar_evento(fuente,'ERROR','ThingSpeak HTTP {} en el canal {}'.format(  # NUEVO
+                            error.code,self.config['thingspeak'][fuente].get('channel_id')))  # NUEVO
+                    else:  # NUEVO
+                        almacen.agregar_evento(fuente,'AVISO','Error al consultar ThingSpeak: '+str(error)[:100])  # NUEVO
             else:
                 self.sincronizado[fuente] = bool(estado.get('configurado'))  # NUEVO
                 with self.lock:

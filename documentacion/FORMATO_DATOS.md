@@ -2,7 +2,7 @@
 
 <!-- NUEVO (5-dic-2026, cierre del proyecto): sustituye a la línea DATA,... y a la tabla de README_PRIMERO.md (archivado). -->
 
-Los **dos** firmwares (Arduino Uno y ESP32 de Wokwi) y el simulador escriben **una línea JSON por
+El firmware del Arduino Uno y el simulador escriben **una línea JSON por
 lectura, cada 30 s**, terminada en `\r\n`. Las reglas:
 
 - Solo las líneas de **datos** empiezan por `{`. Los avisos empiezan por `[INFO]`, `[WARN]` o `[ERROR]`
@@ -22,14 +22,14 @@ ejemplo `DATA,40,0,-1,2,3,0,1,1`.
 | — (nueva) | `dispositivo` | texto | `bloodtek-uno`, `bloodtek-wokwi`, `bloodtek-sim` | Quién manda la línea. El puente solo publica en el canal 1 las de `bloodtek-uno`. |
 | 7 `secuencia` | `seq` | entero | 1 – 4 294 967 295 | Número de la línea desde que arrancó la placa (sube 1 cada 30 s). |
 | — (nueva) | `t_s` | entero | 0 – 4 294 967 | Segundos desde que arrancó la placa (`millis()/1000`). |
-| 1 `glucosa` | `glucosa` | entero | 40 – 250 | mg/dL, potenciómetro A0 (Uno) o GPIO34 (ESP32). |
+| 1 `glucosa` | `glucosa` | entero | 40 – 250 | mg/dL, potenciómetro A0 (Uno) o GPIO34 (ESP32 Wokwi). |
 | 2 `bacterias` | `bacterias` | entero | 0 – 100 | %, potenciómetro A1 (Uno) o GPIO35 (ESP32). |
 | — (nueva) | `estado_glucosa` | texto | `bajo`, `normal`, `alto` | `bajo` < 70; `normal` 70 – 140; `alto` > 140. |
 | — (nueva) | `estado_bacterias` | texto | `normal`, `alto` | `normal` < 40; `alto` ≥ 40 (las bacterias nunca son «bajo»). |
 | — (nueva) | `alerta` | booleano | `true` / `false` | `true` si el equipo está encendido y glucosa o bacterias no están en «normal». |
 | 4 `estado` (0 – 3) | `estado_general` | texto | `normal`, `alerta`, `critico`, `apagado` | Decide el LED (ver regla abajo). |
 | 5 `led` (0 – 3) | `led_activo` | texto | `verde`, `amarillo`, `rojo`, `ninguno` | LED encendido: normal → verde, alerta → amarillo, crítico → rojo, apagado → ninguno. |
-| 8 `encendido` | `encendido` | booleano | `true` / `false` | Lo cambia el botón (D3 en el Uno, GPIO13 en el ESP32). |
+| 8 `encendido` | `encendido` | booleano | `true` / `false` | Lo cambia el botón D2 del Uno. |
 | — (nueva) | `pulsaciones` | entero | 0 – 65 535 (Uno) | Pulsaciones del botón aceptadas tras el antirrebote. |
 | 3 `infección` | — | — | — | **Eliminada** (era siempre −1). |
 | 6 `zumbador` | — | — | — | **Eliminada** (no hay zumbador; era siempre 0). |
@@ -46,7 +46,7 @@ Los umbrales son **constantes con nombre** y valen lo mismo en todas partes:
 
 | Constante | Valor | Dónde está |
 |---|---|---|
-| `GLU_MIN_NORMAL` / `GLU_MAX_NORMAL` | 70 / 140 mg/dL | `firmware_uno/include/bloodtek_comun.h` (copia idéntica en `wokwi_esp32/`) |
+| `GLU_MIN_NORMAL` / `GLU_MAX_NORMAL` | 70 / 140 mg/dL | `firmware_uno/include/bloodtek_comun.h` (y las mismas reglas en `wokwi_micropython/main.py`) |
 | `BAC_ALTO` | 40 % | y `puente/bloodtek_datos.py` (puente, simulador y panel) |
 | `GLU_MIN_ALERTA` / `GLU_MAX_ALERTA` | 60 / 180 mg/dL | |
 | `BAC_CRITICO` | 70 % | |
@@ -65,7 +65,8 @@ combinaciones posibles de glucosa, bacterias y encendido.
 | `field4` | estado_bacterias | 0 bajo · 1 normal · 2 alto (en la práctica solo 1 o 2) |
 | `field5` | alerta | 0 no · 1 sí |
 
-Canal 1 «BloodTek Arduino» lo escribe el puente USB; canal 2 «BloodTek Wokwi» lo escribe el ESP32.
+Canal 1 «BloodTek Arduino» lo escribe el puente USB; canal 2 «BloodTek WOKWI» lo escribe el ESP32
+MicroPython de Wokwi, directamente por Wi-Fi y con los mismos 5 campos.
 Cuando el equipo está **APAGADO** con el botón, la línea JSON sale igual por serie y se guarda en el
 PC, pero **no se publica** (no hay medida que mostrar). El panel rechaza una entrada si `field3`,
 `field4` o `field5` no corresponden a `field1` y `field2`.
@@ -75,7 +76,7 @@ PC, pero **no se publica** (no hay medida que mostrar). El panel rechaza una ent
 ```text
 [INFO] BloodTek Uno: una linea JSON cada 30 s por USB a 9600 baudios.
 [INFO] RAM libre: 455 bytes
-[INFO] Boton D3: pulsa para APAGAR o ENCENDER. Primera linea JSON en 30 s.
+[INFO] Boton D2: pulsa para APAGAR o ENCENDER. Primera linea JSON en 30 s.
 {"dispositivo":"bloodtek-uno","seq":1,"t_s":30,"glucosa":118,"bacterias":22,"estado_glucosa":"normal","estado_bacterias":"normal","alerta":false,"estado_general":"normal","led_activo":"verde","encendido":true,"pulsaciones":0}
 {"dispositivo":"bloodtek-uno","seq":2,"t_s":60,"glucosa":152,"bacterias":22,"estado_glucosa":"alto","estado_bacterias":"normal","alerta":true,"estado_general":"alerta","led_activo":"amarillo","encendido":true,"pulsaciones":0}
 [INFO] Boton: sistema APAGADO
@@ -87,26 +88,28 @@ Si la OLED no responde sale `[ERROR] OLED no responde en 0x3C (revisa SDA=A4, SC
 y el resto sigue funcionando. La cifra de RAM es la medida en el simulador `simavr`; en la placa
 puede variar unos bytes.
 
-## 4. Ejemplo de la salida serie del ESP32 en Wokwi (115200 baudios)
+## 4. Ejemplo de la salida serie del ESP32 en Wokwi (MicroPython)
+
+<!-- NUEVO (6-dic-2026): la versión oficial de Wokwi es MicroPython (wokwi_micropython/main.py). -->
+
+El ESP32 no escribe JSON por serie: publica directamente en el canal 2 y muestra una línea por envío.
 
 ```text
-[INFO] BloodTek Wokwi (ESP32): una linea JSON y un envio a ThingSpeak cada 30 s.
-[INFO] Boton GPIO13: APAGAR o ENCENDER. Escribe w para simular la caida del Wi-Fi.
-[INFO] Conectando a Wokwi-GUEST...
-[INFO] Wi-Fi conectado. IP: 10.13.37.2
-{"dispositivo":"bloodtek-wokwi","seq":1,"t_s":30,"glucosa":103,"bacterias":20,"estado_glucosa":"normal","estado_bacterias":"normal","alerta":false,"estado_general":"normal","led_activo":"verde","encendido":true,"pulsaciones":0}
-[INFO] ThingSpeak guardo la entrada #1
-{"dispositivo":"bloodtek-wokwi","seq":2,"t_s":60,"glucosa":58,"bacterias":47,"estado_glucosa":"bajo","estado_bacterias":"alto","alerta":true,"estado_general":"critico","led_activo":"rojo","encendido":true,"pulsaciones":0}
-[INFO] ThingSpeak guardo la entrada #2
-[WARN] Prueba: Wi-Fi cortado a proposito (escribe w para devolverlo).
-[WARN] Wi-Fi caido: las lecturas siguen por el Monitor Serie y se reintenta solo.
-{"dispositivo":"bloodtek-wokwi","seq":3,"t_s":90,"glucosa":58,"bacterias":47,"estado_glucosa":"bajo","estado_bacterias":"alto","alerta":true,"estado_general":"critico","led_activo":"rojo","encendido":true,"pulsaciones":0}
-[WARN] Sin Wi-Fi: la lectura no se envia (se intenta con la siguiente).
+[BLOODTEK-WOKWI] ESP32 -> ThingSpeak canal 2, un envio cada 30 s
+[WIFI] Intento 1 de conexion a Wokwi-GUEST
+[WIFI] Conectado 10.13.37.2
+[THINGSPEAK] Guardado entry_id=1 glucosa=103 bacterias=20
+[THINGSPEAK] Guardado entry_id=2 glucosa=58 bacterias=47
+[THINGSPEAK] Rechazado: 0
+[THINGSPEAK] Error de red: [Errno 113] EHOSTUNREACH
+[WIFI] Sin conexion
 ```
 
-La IP y los números de entrada dependen de la sesión. El ESP32 lee el ADC con 12 bits (0 – 4095) y lo
-pasa a la escala del Uno con `>> 2` (0 – 1023), así un mismo giro del potenciómetro da el mismo
-valor en las dos placas.
+- **`Rechazado: 0`:** la clave está mal o se envió antes de que pasaran 15 s.
+- **`Sin conexion`:** se reintenta a los 60 s. Mientras tanto, la OLED muestra «SIN WIFI» y los LEDs
+  siguen funcionando.
+- La IP y los números de entrada dependen de la sesión.
+- La infección (GPIO32) solo aparece en la OLED.
 
 ## 5. Ejemplo de la salida del puente USB
 

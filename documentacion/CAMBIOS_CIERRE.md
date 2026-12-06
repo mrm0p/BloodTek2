@@ -57,6 +57,12 @@ se retiró no se borró: está en `_archivo/cierre_20261205/` (en `.gitignore`, 
 | `documentacion/PLAN_DE_PRUEBAS.md` | **Nuevo**: T01–T18 y lista de capturas. | Sección 7. |
 | `documentacion/ESQUEMA_SQLITE.md` | Esquema v2 y archivado de la base anterior. | Coherencia. |
 
+## Cambio posterior (6-dic-2026)
+
+| Archivo | Cambio | Motivo |
+|---|---|---|
+| `firmware_uno/src/main.cpp` | Botón en **D2** (INT0) en lugar de D3. | El Uno físico tiene el botón cableado en D2 y el montaje no se puede cambiar. |
+
 ## Retirado a `_archivo/cierre_20261205/`
 
 `arduino/` (sketch con línea DATA y ESP-01; contiene claves y una contraseña Wi-Fi), `wokwi/` (Uno +

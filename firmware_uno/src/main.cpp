@@ -11,12 +11,12 @@
     - Cada 30 s escribe UNA línea JSON por el cable USB. El puente en Python
       (puente/puente_usb_thingspeak.py) la valida, la guarda en el PC y la sube a ThingSpeak.
       El Uno no tiene Wi-Fi: el ESP-01 se descartó.
-    - El botón (D3, interrupción INT1) apaga y enciende el monitor.
+    - El botón (D2, interrupción INT0) apaga y enciende el monitor.  // NUEVO (6-dic): D2, como está cableado el Uno físico
 
   Pines (los del circuito armado; NO cambiar):
     A0 potenciómetro de glucosa      A1 potenciómetro de bacterias
     D7 LED rojo   D6 LED amarillo    D5 LED verde (cada uno con su resistencia de 220 ohm)
-    D3 botón a GND (INPUT_PULLUP, interrupción INT1)
+    D2 botón a GND (INPUT_PULLUP, interrupción INT0)  // NUEVO: antes D3
     OLED SSD1306 I2C 0x3C: SDA = A4, SCL = A5
 
   Monitor Serie: 9600 baudios. Solo las líneas de datos empiezan con «{»; los avisos empiezan
@@ -35,7 +35,7 @@ const uint8_t PIN_BACTERIAS = A1;
 const uint8_t PIN_LED_ROJO = 7;
 const uint8_t PIN_LED_AMARILLO = 6;
 const uint8_t PIN_LED_VERDE = 5;
-const uint8_t PIN_BOTON = 3;           // INT1 en el Uno
+const uint8_t PIN_BOTON = 2;           // NUEVO: INT0 en el Uno (el montaje físico tiene el botón en D2)
 const uint8_t OLED_DIRECCION = 0x3C;
 const unsigned long BAUDIOS = 9600UL;  // la misma velocidad que espera el puente (.env: BLOODTEK_BAUDIOS)
 const int RAM_MINIMA = 400;            // objetivo del curso: al menos 400 bytes libres con la OLED iniciada
@@ -66,7 +66,7 @@ void setup() {
   pinMode(PIN_LED_ROJO, OUTPUT);
   pinMode(PIN_LED_AMARILLO, OUTPUT);
   pinMode(PIN_LED_VERDE, OUTPUT);
-  pinMode(PIN_BOTON, INPUT_PULLUP);  // sin pulsar = HIGH; pulsado = LOW (el botón une D3 con GND)
+  pinMode(PIN_BOTON, INPUT_PULLUP);  // sin pulsar = HIGH; pulsado = LOW (el botón une D2 con GND)  // NUEVO: D2
   attachInterrupt(digitalPinToInterrupt(PIN_BOTON), alPulsarBoton, FALLING);
 
   Wire.begin();
@@ -86,7 +86,7 @@ void setup() {
   Serial.print(libre);
   Serial.println(F(" bytes"));
   if (libre < RAM_MINIMA) Serial.println(F("[WARN] Menos de 400 bytes libres."));
-  Serial.println(F("[INFO] Boton D3: pulsa para APAGAR o ENCENDER. Primera linea JSON en 30 s."));
+  Serial.println(F("[INFO] Boton D2: pulsa para APAGAR o ENCENDER. Primera linea JSON en 30 s."));  // NUEVO: D2
 
   medir();
   dibujarPantalla();

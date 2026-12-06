@@ -3,7 +3,7 @@
 # ---- Claves y configuración local: NUNCA al repositorio
 .env
 .env.txt
-wokwi_esp32/secrets.h
+# wokwi_esp32/ (C++) se archivo en _archivo/wokwi_esp32_cpp/; la clave del canal 2 solo va en Wokwi
 config.local.json
 
 # ---- Datos que generan el puente, el simulador y el panel (la carpeta queda con su README)
