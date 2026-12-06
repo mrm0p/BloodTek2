@@ -1,0 +1,7 @@
+{
+  "servidor": {"host": "127.0.0.1", "puerto": 8000, "intervalo_lectura_seg": 20, "caducidad_seg": 135},
+  "thingspeak": {
+    "arduino": {"channel_id": 0, "read_api_key": ""},
+    "wokwi": {"channel_id": 0, "read_api_key": ""}
+  }
+}

@@ -1,0 +1,7 @@
+# BloodTek: dependencias de Python (actualizado 5-dic-2026, cierre del proyecto).
+#   python -m pip install -r requirements.txt
+# El panel (inicio.py), el simulador (simulacion/simulador.py) y las pruebas solo usan la biblioteca
+# estándar. El puente USB (puente/puente_usb_thingspeak.py) necesita estas tres:
+pyserial>=3.5,<4          # leer el puerto USB del Arduino
+requests>=2.25,<3         # POST a ThingSpeak por HTTPS
+python-dotenv>=0.19,<2    # leer THINGSPEAK_KEY del archivo .env

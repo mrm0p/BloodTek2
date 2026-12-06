@@ -1,0 +1,26 @@
+# BloodTek (actualizado 5-dic-2026, cierre del proyecto)
+
+# ---- Claves y configuración local: NUNCA al repositorio
+.env
+.env.txt
+wokwi_esp32/secrets.h
+config.local.json
+
+# ---- Datos que generan el puente, el simulador y el panel (la carpeta queda con su README)
+datos/*
+!datos/README.md
+*.db
+*.sqlite3
+*.csv
+
+# ---- Versiones viejas y respaldos: contienen claves y la contraseña Wi-Fi del ESP-01 descartado
+_archivo/
+respaldo_*.zip
+
+# ---- Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# ---- PlatformIO / VS Code
+.pio/

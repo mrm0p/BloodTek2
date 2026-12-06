@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<!-- NUEVO: frontend reescrito (Soft UI, 3 temas). Versión anterior en respaldo_20261204_antes_de_diseno.zip.
+     El backend Python no se ha modificado: se usan los mismos endpoints y campos. -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="BloodTek Analytics: telemetría educativa de Arduino Uno y Wokwi (ESP32 simulado) a través de ThingSpeak.">
+<meta name="theme-color" content="#F0F4F8">
+<title>Resumen · BloodTek Analytics</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23EC4899'/%3E%3Cstop offset='1' stop-color='%238B5CF6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Cpath d='M27 16h-5l-3.5 9-7-18L8 16H5' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- Fuentes sin bloquear el primer pintado: se aplican al cargar; sin Internet se usa system-ui -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap"></noscript>
+<link rel="stylesheet" href="/style.css">
+<!-- Chart.js NO se carga aquí: app.js lo descarga solo al abrir una pestaña con gráficos -->
+</head>
+<body>
+<script>
+/* Aplica el tema guardado antes del primer pintado (evita el parpadeo de color) */
+(function(){var t='light';try{t=localStorage.getItem('theme')||'light'}catch(e){}
+if(['light','dark','pink'].indexOf(t)<0)t='light';
+document.body.setAttribute('data-theme',t);document.documentElement.style.colorScheme=t==='dark'?'dark':'light';})();
+</script>
+
+<!-- Íconos SVG en línea (estilo de línea, trazo 2 px): cero peticiones extra -->
+<svg class="sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+  <symbol id="i-layout" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></symbol>
+  <symbol id="i-bar" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M8 17v-4M13 17V7M18 17v-7"/></symbol>
+  <symbol id="i-scatter" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M8 14h.01M11 9h.01M15 12h.01M18 6h.01M13 16h.01" stroke-width="3"/></symbol>
+  <symbol id="i-compare" viewBox="0 0 24 24"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7M11 18H8a2 2 0 0 1-2-2V9"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></symbol>
+  <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 1 10-10c0 2.5-2 4-4.5 4H16a2 2 0 0 0-1.5 3.3c.4.5.3 1.4-.3 1.9-.6.5-1.4.8-2.2.8z"/><path d="M7.5 10.5h.01M10.5 7h.01M15 7.5h.01" stroke-width="3"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-droplet" viewBox="0 0 24 24"><path d="M12 2.7c3.3 3.8 6 7.2 6 10.3a6 6 0 0 1-12 0c0-3.1 2.7-6.5 6-10.3z"/></symbol>
+  <symbol id="i-bacteria" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="8" rx="4" transform="rotate(-30 12 12)"/><path d="M10 12.6h.01M14 11.2h.01" stroke-width="3"/><path d="M19.5 5.5 21 4M3 20l1.5-1.5"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0"/><path d="M12 20h.01" stroke-width="3"/></symbol>
+  <symbol id="i-pie" viewBox="0 0 24 24"><path d="M21.2 15.9A10 10 0 1 1 8 2.8"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-x-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-trend-up" viewBox="0 0 24 24"><path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></symbol>
+  <symbol id="i-trend-down" viewBox="0 0 24 24"><path d="m22 17-8.5-8.5-5 5L2 7"/><path d="M16 17h6v-6"/></symbol>
+  <symbol id="i-trend-flat" viewBox="0 0 24 24"><path d="M3 12h16"/><path d="m15 8 4 4-4 4"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></symbol>
+  <symbol id="i-sigma" viewBox="0 0 24 24"><path d="M18 7V4H6l6 8-6 8h12v-3"/></symbol>
+  <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></symbol>
+</svg>
+
+<a class="skip-link" href="#contenido">Saltar al contenido</a>
+
+<div class="app">
+  <!-- ==================== Barra lateral ==================== -->
+  <aside class="sidebar" id="sidebar" aria-label="Menú principal">
+    <img class="adorno adorno-lazo adorno-lazo-menu" src="img/lazo-2.png" alt="" aria-hidden="true" loading="lazy" decoding="async"><!-- NUEVO: adorno del tema rosado -->
+    <a class="brand" href="#resumen">
+      <span class="brand-mark"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-activity"/></svg></span>
+      <span class="brand-text"><strong>BloodTek</strong><small>Analytics</small></span>
+    </a>
+    <nav aria-label="Secciones">
+      <ul class="nav-list">
+        <li><a class="nav-link" href="#resumen" data-tab="resumen"><svg class="icon" aria-hidden="true"><use href="#i-layout"/></svg>Resumen</a></li>
+        <li><a class="nav-link" href="#histogramas" data-tab="histogramas"><svg class="icon" aria-hidden="true"><use href="#i-bar"/></svg>Histogramas</a></li>
+        <li><a class="nav-link" href="#dispersion" data-tab="dispersion"><svg class="icon" aria-hidden="true"><use href="#i-scatter"/></svg>Dispersión</a></li>
+        <li><a class="nav-link" href="#comparativa" data-tab="comparativa"><svg class="icon" aria-hidden="true"><use href="#i-compare"/></svg>Comparativa</a></li>
+        <li><a class="nav-link" href="#exportar" data-tab="exportar"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Exportar</a></li>
+      </ul>
+    </nav>
+    <div class="theme-switch theme-switch-drawer" role="group" aria-label="Tema de color">
+      <button class="theme-btn" type="button" data-theme-option="light" aria-pressed="true" aria-label="Tema claro" title="Tema claro"><span class="swatch swatch-light" aria-hidden="true"></span></button>
+      <button class="theme-btn" type="button" data-theme-option="dark" aria-pressed="false" aria-label="Tema oscuro" title="Tema oscuro"><span class="swatch swatch-dark" aria-hidden="true"></span></button>
+      <button class="theme-btn" type="button" data-theme-option="pink" aria-pressed="false" aria-label="Tema rosado" title="Tema rosado"><span class="swatch swatch-pink" aria-hidden="true"></span></button>
+    </div>
+    <div class="sidebar-footer">
+      <img class="adorno adorno-conejito" src="img/conejito.png" alt="" aria-hidden="true" loading="lazy" decoding="async"><!-- NUEVO: adornos del tema rosado -->
+      <img class="adorno adorno-fresita adorno-fresita-menu" src="img/fresita.png" alt="" aria-hidden="true" loading="lazy" decoding="async"><!-- NUEVO -->
+      <span class="badge neutral" title="ThingSpeak gratis: 1 escritura cada 15 s por canal (aquí cada 30 s), 8 campos y 3000 bytes por mensaje, 3 millones de mensajes al año, 4 canales, hasta 8000 resultados por consulta. Solo uso no comercial."><svg class="icon icon-sm" aria-hidden="true"><use href="#i-cloud"/></svg>ThingSpeak · REST</span><!-- NUEVO: tooltip con los límites (sin cambio visual) -->
+      <p>BloodTek Analytics <span class="mono">v2.0</span></p>
+      <p>Datos simulados con potenciómetros. Uso educativo, no clínico.</p>
+    </div>
+  </aside>
+  <div class="overlay" id="overlay"></div>
+
+  <div class="main-col" id="main-col">
+    <div class="sentinel" id="sentinel" aria-hidden="true"></div>
+    <!-- ==================== Cabecera ==================== -->
+    <header class="topbar" id="topbar">
+      <button class="btn btn-ghost btn-icon menu-btn" id="menu-btn" type="button" aria-label="Abrir menú" aria-controls="sidebar" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
+      <div class="topbar-titles">
+        <h1 id="tab-title" tabindex="-1">Resumen</h1>
+        <p id="tab-subtitle">Lecturas en vivo, confiabilidad de la conexión y alertas.</p>
+      </div>
+      <div class="topbar-actions">
+        <img class="adorno adorno-fresita adorno-cabecera adorno-fresita-cab" src="img/fresita.png" alt="" aria-hidden="true" loading="lazy" decoding="async"><!-- NUEVO: adornos del tema rosado -->
+        <img class="adorno adorno-lazo adorno-cabecera adorno-lazo-cab" src="img/lazo-2.png" alt="" aria-hidden="true" loading="lazy" decoding="async"><!-- NUEVO -->
+        <span class="conn" id="conn" data-estado="neutral" role="status"><span class="conn-dot" aria-hidden="true"></span><span class="conn-largo" id="conn-text">Conectando…</span><span class="conn-corto" id="conn-corto" aria-hidden="true">Conectando</span></span>
+        <div class="theme-switch" role="group" aria-label="Tema de color">
+          <button class="theme-btn" type="button" data-theme-option="light" aria-pressed="true" aria-label="Tema claro" title="Tema claro"><span class="swatch swatch-light" aria-hidden="true"></span></button>
+          <button class="theme-btn" type="button" data-theme-option="dark" aria-pressed="false" aria-label="Tema oscuro" title="Tema oscuro"><span class="swatch swatch-dark" aria-hidden="true"></span></button>
+          <button class="theme-btn" type="button" data-theme-option="pink" aria-pressed="false" aria-label="Tema rosado" title="Tema rosado"><span class="swatch swatch-pink" aria-hidden="true"></span></button>
+        </div>
+      </div>
+    </header>
+
+    <main id="contenido" tabindex="-1">
+      <!-- ==================== Filtros ==================== -->
+      <section class="filterbar" aria-label="Filtros">
+        <div class="field">
+          <label for="filtro-fuente">Fuente</label>
+          <div class="select">
+            <select id="filtro-fuente" aria-describedby="filtros-ayuda">
+              <option value="todas">Ambas fuentes</option>
+              <option value="arduino">Arduino (real)</option>
+              <option value="wokwi">Wokwi (ESP32 simulado)</option><!-- NUEVO: nombre -->
+            </select>
+            <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg>
+          </div>
+        </div>
+        <div class="field">
+          <label for="filtro-muestras">Muestras por fuente</label>
+          <div class="select">
+            <select id="filtro-muestras" aria-describedby="filtros-ayuda">
+              <option value="50">Últimas 50</option>
+              <option value="100">Últimas 100</option>
+              <option value="200" selected>Últimas 200</option>
+              <option value="1000">Últimas 1000</option>
+            </select>
+            <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg>
+          </div>
+        </div>
+        <button class="btn btn-secondary" id="btn-actualizar" type="button" aria-busy="false"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>Actualizar</button>
+        <p class="filter-help" id="filtros-ayuda">Ambas fuentes: se muestra Arduino y, si deja de publicar durante 135 s, el respaldo Wokwi (ESP32 simulado).</p><!-- NUEVO: 135 s y nombre -->
+      </section>
+
+      <!-- ==================== 1. Resumen ==================== -->
+      <section class="tab" id="tab-resumen" aria-labelledby="tab-title">
+        <div class="banner banner-error resumen-banner" id="resumen-error" hidden></div>
+        <h2 class="sr-only">Indicadores de la lectura en pantalla</h2>
+        <div class="kpi-grid">
+          <article class="card kpi kpi-glucosa" id="kpi-glucosa" aria-busy="true">
+            <div class="kpi-top">
+              <span class="icon-circle blue"><svg class="icon" aria-hidden="true"><use href="#i-droplet"/></svg></span>
+              <h3 class="kpi-title">Glucosa</h3>
+              <span class="badge neutral skeleton-target" id="kpi-glucosa-badge">Sin datos</span>
+            </div>
+            <p class="kpi-value"><span class="skeleton-target" id="kpi-glucosa-valor">—</span><span class="kpi-unit">mg/dL</span></p>
+            <svg class="sparkline" id="spark-glucosa" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true" focusable="false"><defs><linearGradient id="sg-glucosa" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" class="sp-a"/><stop offset="100%" class="sp-b"/></linearGradient></defs><path class="sp-area" fill="url(#sg-glucosa)" d=""/><path class="sp-line" d=""/></svg>
+            <div class="kpi-foot"><span class="trend skeleton-target" id="kpi-glucosa-tendencia">Sin referencia</span><time class="skeleton-target" id="kpi-glucosa-hora">—</time></div>
+          </article>
+          <article class="card kpi kpi-bacterias" id="kpi-bacterias" aria-busy="true">
+            <div class="kpi-top">
+              <span class="icon-circle pink"><svg class="icon" aria-hidden="true"><use href="#i-bacteria"/></svg></span>
+              <h3 class="kpi-title">Bacterias</h3>
+              <span class="badge neutral skeleton-target" id="kpi-bacterias-badge">Sin datos</span>
+            </div>
+            <p class="kpi-value"><span class="skeleton-target" id="kpi-bacterias-valor">—</span><span class="kpi-unit">%</span></p>
+            <svg class="sparkline" id="spark-bacterias" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true" focusable="false"><defs><linearGradient id="sg-bacterias" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" class="sp-a"/><stop offset="100%" class="sp-b"/></linearGradient></defs><path class="sp-area" fill="url(#sg-bacterias)" d=""/><path class="sp-line" d=""/></svg>
+            <div class="kpi-foot"><span class="trend skeleton-target" id="kpi-bacterias-tendencia">Sin referencia</span><time class="skeleton-target" id="kpi-bacterias-hora">—</time></div>
+          </article>
+          <!-- NUEVO: solo 2 tarjetas de medida (2 potenciómetros). Conexión con ThingSpeak (el proyecto no usa MQTT): tiempo desde la última lectura e intervalo entre lecturas -->
+          <article class="card kpi kpi-conexion" id="kpi-conexion" aria-busy="true">
+            <div class="kpi-top">
+              <span class="icon-circle green"><svg class="icon" aria-hidden="true"><use href="#i-wifi"/></svg></span>
+              <h3 class="kpi-title">Conexión</h3>
+              <span class="badge neutral skeleton-target" id="kpi-conexion-badge">Sin datos</span>
+            </div>
+            <p class="kpi-value"><span class="skeleton-target" id="kpi-conexion-valor">—</span><span class="kpi-unit" id="kpi-conexion-unidad">desde la última lectura</span></p>
+            <svg class="sparkline" id="spark-conexion" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true" focusable="false"><defs><linearGradient id="sg-conexion" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" class="sp-a"/><stop offset="100%" class="sp-b"/></linearGradient></defs><path class="sp-area" fill="url(#sg-conexion)" d=""/><path class="sp-line" d=""/></svg>
+            <div class="kpi-foot"><span class="trend skeleton-target" id="kpi-conexion-estado">—</span><span class="skeleton-target" id="kpi-conexion-detalle">—</span></div>
+            <img class="adorno adorno-lazo adorno-kpi adorno-lazo-kpi" src="img/lazo-2.png" alt="" aria-hidden="true" loading="lazy" decoding="async"><!-- NUEVO: adornos del tema rosado -->
+            <img class="adorno adorno-fresita adorno-kpi adorno-fresita-kpi" src="img/fresita.png" alt="" aria-hidden="true" loading="lazy" decoding="async"><!-- NUEVO -->
+          </article>
+          <!-- NUEVO: «fantasma» de Conexión: invisible, en la MISMA celda y con los textos más largos que puede mostrar
+               (insignia, «23 h 59 min», estado y el nombre completo de Wokwi). Fija la altura de la fila: así no salta al
+               cambiar de fuente o de estado. Si cambia un texto largo de app.js (p. ej. NOMBRE_WOKWI), cámbialo aquí. -->
+          <div class="card kpi kpi-conexion kpi-fantasma" aria-hidden="true" inert>
+            <div class="kpi-top">
+              <span class="icon-circle green"><svg class="icon" aria-hidden="true"><use href="#i-wifi"/></svg></span>
+              <span class="kpi-title">Conexión</span>
+              <span class="badge warn"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-alert"/></svg>Sin datos recientes</span>
+            </div>
+            <p class="kpi-value largo"><span>23 h 59 min</span><span class="kpi-unit">desde la última lectura</span></p>
+            <svg class="sparkline" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true" focusable="false"></svg>
+            <div class="kpi-foot"><span class="trend"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-alert"/></svg>Sistema: Alerta · LED amarillo · alerta SÍ</span><span>Fuente: Wokwi (ESP32 simulado) · una lectura cada 270 s</span></div>
+          </div>
+        </div>
+
+        <div class="grid section fila-resumen"><!-- NUEVO: fila-resumen: 8 + 4 columnas desde 1100 px, alineada con las 3 tarjetas -->
+          <article class="card xl-8" id="conexion-card" aria-labelledby="conexion-titulo">
+            <div class="card-head">
+              <div class="card-head-main">
+                <span class="icon-circle"><svg class="icon" aria-hidden="true"><use href="#i-wifi"/></svg></span>
+                <div><h2 class="card-title" id="conexion-titulo">Confiabilidad de la conexión</h2><p class="card-sub">ThingSpeak REST · el servidor consulta cada 20 s</p></div>
+              </div>
+              <span class="badge neutral" id="conexion-badge">Conectando…</span>
+            </div>
+            <div class="conexion-body">
+              <div class="ring" id="ring" role="img" aria-label="Tiempo restante antes de que caduque la lectura">
+                <svg viewBox="0 0 120 120" aria-hidden="true">
+                  <defs><linearGradient id="grad-anillo" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" class="stop-a"/><stop offset="100%" class="stop-b"/></linearGradient></defs>
+                  <circle class="ring-track" cx="60" cy="60" r="50"/>
+                  <circle class="ring-value" id="ring-value" cx="60" cy="60" r="50"/>
+                </svg>
+                <div class="ring-center"><strong id="ring-texto">—</strong><span id="ring-sub">Sin lecturas</span></div>
+              </div>
+              <dl class="data-list">
+                <div><dt>Fuente en pantalla</dt><dd id="con-fuente">—</dd></div>
+                <div><dt>Último paquete</dt><dd class="mono" id="con-ultimo">—</dd></div>
+                <div><dt>Lecturas totales</dt><dd class="mono" id="con-total">—</dd></div>
+                <div><dt>Tiempo desde la última lectura</dt><dd class="mono" id="con-edad">—</dd></div>
+              </dl>
+            </div>
+            <ul class="source-list">
+              <li class="source-row">
+                <span class="icon-circle sm blue"><svg class="icon" aria-hidden="true"><use href="#i-cpu"/></svg></span>
+                <div><p class="source-name">Arduino Uno<span class="source-role">principal · USB + puente</span></p><p class="source-meta" id="arduino-meta">—</p><div class="mini-bar" aria-hidden="true"><i id="arduino-barra"></i></div></div>
+                <span class="badge neutral" id="arduino-badge">Consultando…</span>
+              </li>
+              <li class="source-row">
+                <span class="icon-circle sm pink"><svg class="icon" aria-hidden="true"><use href="#i-monitor"/></svg></span>
+                <div><p class="source-name">Wokwi (ESP32 simulado)<span class="source-role">respaldo · simulación</span></p><!-- NUEVO: nombre --><p class="source-meta" id="wokwi-meta">—</p><div class="mini-bar" aria-hidden="true"><i id="wokwi-barra"></i></div></div>
+                <span class="badge neutral" id="wokwi-badge">Consultando…</span>
+              </li>
+            </ul>
+            <div class="banner banner-warn" id="conexion-aviso" hidden></div>
+            <div class="banner banner-info" id="arduino-pista" hidden></div>
+            <div class="banner banner-info" id="aviso-reloj" role="status" hidden></div><!-- NUEVO (M3): solo si el reloj del PC difiere más de 10 s del de ThingSpeak -->
+          </article>
+
+          <article class="card xl-4" id="estados-card" aria-labelledby="estados-titulo" aria-busy="true">
+            <div class="card-head">
+              <div class="card-head-main">
+                <span class="icon-circle pink"><svg class="icon" aria-hidden="true"><use href="#i-pie"/></svg></span>
+                <div><h2 class="card-title" id="estados-titulo">Tiempo en cada estado</h2><p class="card-sub skeleton-target" id="estados-sub">Calculando…</p></div>
+              </div>
+            </div>
+            <div class="donut" id="donut" role="img" aria-label="Distribución del tiempo por estado">
+              <svg viewBox="0 0 160 160" aria-hidden="true">
+                <circle class="donut-track" cx="80" cy="80" r="62"/>
+                <circle class="donut-seg seg-normal" cx="80" cy="80" r="62"/>
+                <circle class="donut-seg seg-alerta" cx="80" cy="80" r="62"/>
+                <circle class="donut-seg seg-critico" cx="80" cy="80" r="62"/>
+              </svg>
+              <div class="donut-center"><strong class="skeleton-target" id="donut-total">—</strong><span>lecturas</span></div>
+            </div>
+            <ul class="legend" id="leyenda-estados"></ul>
+            <div class="banner banner-error" id="estados-error" hidden></div>
+          </article>
+        </div>
+
+        <article class="card section" id="alertas-card" aria-labelledby="alertas-titulo" aria-busy="true">
+          <div class="card-head card-head-wrap">
+            <div class="card-head-main">
+              <span class="icon-circle"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg></span>
+              <div><h2 class="card-title" id="alertas-titulo">Alertas recientes</h2><p class="card-sub">Fallos y recuperaciones de la consulta a ThingSpeak</p></div>
+            </div>
+            <div class="segmented" role="group" aria-label="Filtrar alertas por gravedad">
+              <button type="button" data-severidad="todas" aria-pressed="true">Todas <span class="count" id="cnt-todas">0</span></button>
+              <button type="button" data-severidad="ERROR" aria-pressed="false">Errores <span class="count" id="cnt-ERROR">0</span></button>
+              <button type="button" data-severidad="AVISO" aria-pressed="false">Avisos <span class="count" id="cnt-AVISO">0</span></button>
+              <button type="button" data-severidad="INFO" aria-pressed="false">Info <span class="count" id="cnt-INFO">0</span></button>
+            </div>
+          </div>
+          <div class="empty-inline" id="alertas-vacio" hidden></div>
+          <div class="table-wrap" id="alertas-tabla" tabindex="0" role="region" aria-labelledby="alertas-titulo">
+            <table class="table">
+              <caption class="sr-only">Alertas recientes del sistema</caption>
+              <thead><tr><th scope="col">Gravedad</th><th scope="col">Fuente</th><th scope="col">Fecha y hora</th><th scope="col">Detalle</th><th scope="col" class="num">ID</th></tr></thead>
+              <tbody id="alertas-body"><tr><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td></tr><tr><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td></tr><tr><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td></tr></tbody>
+            </table>
+          </div>
+          <div class="banner banner-error" id="alertas-error" hidden></div>
+        </article>
+
+        <p class="banner banner-info section"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><span>Los valores salen de potenciómetros: es una escala educativa. No los uses para diagnósticos ni decisiones médicas.</span></p>
+      </section>
+
+      <!-- ==================== 2. Histogramas ==================== -->
+      <section class="tab" id="tab-histogramas" aria-labelledby="tab-title" hidden>
+        <div id="estado-histogramas" hidden></div>
+        <div id="contenido-histogramas">
+          <div class="grid">
+            <article class="card xl-6" id="hist-glucosa-card" data-carga aria-labelledby="hg-titulo">
+              <div class="card-head">
+                <div class="card-head-main">
+                  <span class="icon-circle blue"><svg class="icon" aria-hidden="true"><use href="#i-droplet"/></svg></span>
+                  <div><h2 class="card-title" id="hg-titulo">Glucosa</h2><p class="card-sub">Lecturas por rango de 10 mg/dL</p></div>
+                </div>
+                <span class="badge info skeleton-target" id="hg-n">n = —</span>
+              </div>
+              <div class="chart-box"><canvas id="chart-hist-glucosa" role="img" aria-label="Histograma de glucosa"></canvas><div class="chart-skeleton" aria-hidden="true"></div></div>
+              <dl class="stats-inline" id="hg-stats"></dl>
+            </article>
+            <article class="card xl-6" id="hist-bacterias-card" data-carga aria-labelledby="hb-titulo">
+              <div class="card-head">
+                <div class="card-head-main">
+                  <span class="icon-circle pink"><svg class="icon" aria-hidden="true"><use href="#i-bacteria"/></svg></span>
+                  <div><h2 class="card-title" id="hb-titulo">Bacterias</h2><p class="card-sub">Lecturas por rango de 10 %</p></div>
+                </div>
+                <span class="badge info skeleton-target" id="hb-n">n = —</span>
+              </div>
+              <div class="chart-box"><canvas id="chart-hist-bacterias" role="img" aria-label="Histograma de bacterias"></canvas><div class="chart-skeleton" aria-hidden="true"></div></div>
+              <dl class="stats-inline" id="hb-stats"></dl>
+            </article>
+          </div>
+          <aside class="card card-static section note" aria-labelledby="nota-hist">
+            <span class="icon-circle blue"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg></span>
+            <div>
+              <h2 class="card-title" id="nota-hist">Cómo leer el histograma</h2>
+              <p>Cada barra cuenta cuántas lecturas cayeron en ese rango; la franja sombreada es el rango normal (glucosa 70–140 mg/dL, bacterias por debajo del 40 %). Como los valores salen de potenciómetros, una barra muy alta indica que la perilla estuvo quieta en esa posición, y varias barras repartidas indican que se fue girando durante la prueba.</p>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ==================== 3. Dispersión ==================== -->
+      <section class="tab" id="tab-dispersion" aria-labelledby="tab-title" hidden>
+        <div id="estado-dispersion" hidden></div>
+        <div id="contenido-dispersion">
+          <div class="grid">
+            <article class="card xl-8" id="disp-card" data-carga aria-labelledby="disp-titulo">
+              <div class="card-head">
+                <div class="card-head-main">
+                  <span class="icon-circle violet"><svg class="icon" aria-hidden="true"><use href="#i-scatter"/></svg></span>
+                  <div><h2 class="card-title" id="disp-titulo">Glucosa frente a bacterias</h2><p class="card-sub">Cada punto es una posición de las dos perillas; más grande = más lecturas repetidas</p></div>
+                </div>
+              </div>
+              <div class="chart-box tall"><canvas id="chart-dispersion" role="img" aria-label="Diagrama de dispersión de glucosa frente a bacterias"></canvas><div class="chart-skeleton" aria-hidden="true"></div></div>
+              <p class="chart-note">Zonas sombreadas: NORMAL (glucosa 70–140 y bacterias &lt; 40) y ALERTA (60–180 y &lt; 70). Fuera de ellas el estado es CRÍTICO.</p><!-- NUEVO: solo glucosa y bacterias -->
+            </article>
+            <article class="card xl-4" id="corr-card" data-carga aria-labelledby="corr-titulo">
+              <div class="card-head card-head-wrap">
+                <div class="card-head-main">
+                  <span class="icon-circle pink"><svg class="icon" aria-hidden="true"><use href="#i-sigma"/></svg></span>
+                  <div><h2 class="card-title" id="corr-titulo">Línea de tendencia</h2><p class="card-sub">Mínimos cuadrados</p></div>
+                </div>
+                <span class="badge neutral skeleton-target" id="corr-fuerza">—</span>
+              </div>
+              <dl class="data-list">
+                <div><dt>r de Pearson</dt><dd class="mono skeleton-target" id="corr-r">—</dd></div>
+                <div><dt>r²</dt><dd class="mono skeleton-target" id="corr-r2">—</dd></div>
+                <div><dt>Pendiente</dt><dd class="mono skeleton-target" id="corr-pendiente">—</dd></div>
+                <div><dt>Lecturas</dt><dd class="mono skeleton-target" id="corr-n">—</dd></div>
+              </dl>
+              <p class="equation skeleton-target" id="corr-ecuacion">—</p>
+              <p class="corr-text" id="corr-texto">—</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 4. Comparativa ==================== -->
+      <section class="tab" id="tab-comparativa" aria-labelledby="tab-title" hidden>
+        <div id="estado-comparativa" hidden></div>
+        <div id="contenido-comparativa">
+          <article class="card" id="comp-card" data-carga aria-labelledby="comp-titulo">
+            <div class="card-head card-head-wrap">
+              <div class="card-head-main">
+                <span class="icon-circle blue"><svg class="icon" aria-hidden="true"><use href="#i-compare"/></svg></span>
+                <div><h2 class="card-title" id="comp-titulo">Arduino (Real) frente a Wokwi (ESP32 simulado)</h2><p class="card-sub" id="comp-sub">La línea se corta si un equipo estuvo más de 135 s sin publicar (por ejemplo, apagado con el botón)</p><!-- NUEVO: nombre, 135 s e id --></div>
+              </div>
+              <div class="segmented" role="group" aria-label="Variable a comparar">
+                <button type="button" data-variable="glucosa" aria-pressed="true">Glucosa</button>
+                <button type="button" data-variable="bacterias" aria-pressed="false">Bacterias</button>
+              </div>
+            </div>
+            <div class="chart-box tall"><canvas id="chart-comparativa" role="img" aria-label="Gráfico de líneas de Arduino frente a Wokwi (ESP32 simulado)"></canvas><div class="chart-skeleton" aria-hidden="true"></div></div>
+          </article>
+          <article class="card section" id="comp-tabla-card" data-carga aria-labelledby="comp-tabla-titulo">
+            <div class="card-head">
+              <div class="card-head-main">
+                <span class="icon-circle pink"><svg class="icon" aria-hidden="true"><use href="#i-sigma"/></svg></span>
+                <div><h2 class="card-title" id="comp-tabla-titulo">Estadísticos lado a lado</h2><p class="card-sub" id="comp-tabla-sub">Glucosa (mg/dL)</p></div>
+              </div>
+            </div>
+            <div class="table-wrap" tabindex="0" role="region" aria-labelledby="comp-tabla-titulo">
+              <table class="table">
+                <caption class="sr-only">Estadísticos de Arduino y Wokwi</caption>
+                <thead><tr><th scope="col">Estadístico</th><th scope="col" class="num">Arduino (Real)</th><th scope="col" class="num">Wokwi (ESP32 simulado)</th><th scope="col" class="num">Diferencia</th></tr></thead>
+                <tbody id="tabla-comparativa"><tr><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td></tr><tr><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td></tr><tr><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td></tr><tr><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td></tr></tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ==================== 5. Exportar ==================== -->
+      <section class="tab" id="tab-exportar" aria-labelledby="tab-title" hidden>
+        <div id="estado-exportar" hidden></div>
+        <div id="contenido-exportar">
+          <article class="card export-hero" id="export-card" data-carga aria-labelledby="export-titulo">
+            <span class="icon-circle xl gradient"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg></span>
+            <h2 class="export-title" id="export-titulo">Descarga tus lecturas en CSV</h2>
+            <p class="export-text">Las 1000 lecturas más recientes de la fuente elegida, tal como están en la base local. El archivo usa UTF-8 y se abre en Excel, Google Sheets o Python.</p>
+            <a class="btn btn-primary btn-lg" id="btn-descargar" href="/api/exportar.csv" download><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Descargar CSV</a>
+            <p class="export-meta skeleton-target" id="export-meta">Consultando la base local…</p>
+          </article>
+          <div class="grid section">
+            <article class="card card-static xl-6" aria-labelledby="campos-titulo">
+              <div class="card-head">
+                <div class="card-head-main">
+                  <span class="icon-circle"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg></span>
+                  <div><h2 class="card-title" id="campos-titulo">Campos del archivo</h2><p class="card-sub">Una fila por lectura, en este orden</p></div>
+                </div>
+              </div>
+              <div class="table-wrap" tabindex="0" role="region" aria-labelledby="campos-titulo">
+                <table class="table">
+                  <caption class="sr-only">Columnas del CSV exportado</caption>
+                  <thead><tr><th scope="col">Campo</th><th scope="col">Contenido</th></tr></thead>
+                  <tbody>
+                    <tr><td class="field-name">fuente_id</td><td>arduino = Arduino (real) · wokwi = Wokwi (ESP32 simulado)</td></tr><!-- NUEVO -->
+                    <tr><td class="field-name">fecha_utc</td><td>Fecha y hora UTC de la entrada en ThingSpeak (ISO 8601)</td></tr>
+                    <tr><td class="field-name">glucosa</td><td>Glucosa simulada, 40–250 mg/dL</td></tr>
+                    <tr><td class="field-name">bacterias</td><td>Bacterias simuladas, 0–100 %</td></tr>
+                    <tr><td class="field-name">estado_glucosa_codigo</td><td>field3: 0 bajo (&lt; 70) · 1 normal (70–140) · 2 alto (&gt; 140)</td></tr>
+                    <tr><td class="field-name">estado_bacterias_codigo</td><td>field4: 1 normal (&lt; 40 %) · 2 alto (≥ 40 %)</td></tr>
+                    <tr><td class="field-name">alerta</td><td>field5: 1 si alguna variable no es normal · 0 si las dos son normales</td></tr>
+                    <tr><td class="field-name">estado_codigo</td><td>Calculado por el panel: 0 Normal · 1 Alerta · 2 Crítico (el LED verde, amarillo o rojo)</td></tr>
+                    <tr><td class="field-name">entry_id</td><td>Número de la entrada en el canal de ThingSpeak</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </article>
+            <article class="card xl-6" id="preview-card" data-carga aria-labelledby="preview-titulo">
+              <div class="card-head">
+                <div class="card-head-main">
+                  <span class="icon-circle pink"><svg class="icon" aria-hidden="true"><use href="#i-database"/></svg></span>
+                  <div><h2 class="card-title" id="preview-titulo">Vista previa</h2><p class="card-sub">Últimas 10 lecturas de la fuente elegida</p></div>
+                </div>
+              </div>
+              <div class="empty-inline" id="preview-vacio" hidden></div>
+              <div class="table-wrap" id="preview-tabla" tabindex="0" role="region" aria-labelledby="preview-titulo">
+                <table class="table">
+                  <caption class="sr-only">Últimas lecturas guardadas</caption>
+                  <thead><tr><th scope="col">Fuente</th><th scope="col">Hora</th><th scope="col" class="num">Glu.</th><th scope="col" class="num">Bac.</th><th scope="col">Estado</th><th scope="col" class="num">ID</th></tr></thead>
+                  <tbody id="preview-body"><tr><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td></tr><tr><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td></tr><tr><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td></tr><tr><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td><td><span class="skeleton-target">Cargando</span></td></tr></tbody>
+                </table>
+              </div>
+              <div class="banner banner-error" id="preview-error" hidden></div>
+            </article>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer class="footer">BloodTek Analytics · Telemetría educativa · Arduino Uno (USB + puente) / Wokwi (ESP32 simulado) · ThingSpeak</footer>
+  </div>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite" aria-relevant="additions"></div>
+<div class="sr-only" id="anuncio" aria-live="polite"></div>
+<script src="/app.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+ // NUEVO (5-dic-2026): la segunda carpeta es para PlatformIO, que busca platformio.ini en la raíz
+ // de una carpeta del workspace. Así aparecen sus botones (compilar ✓, subir →, monitor).
+ "folders": [
+  {"path": ".", "name": "BloodTek"},
+  {"path": "firmware_uno", "name": "Firmware Arduino Uno (PlatformIO)"}
+ ],
+ "settings": {"files.encoding": "utf8", "python.analysis.typeCheckingMode": "basic"}
+}

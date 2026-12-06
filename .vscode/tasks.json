@@ -1,0 +1,53 @@
+{
+  // NUEVO: tareas de BloodTek para arrancar el proyecto sin escribir comandos.
+  // En VS Code: menú Terminal > Ejecutar tarea... (o Ctrl+Shift+P > «Tasks: Run Task») y elige una.
+  // Cada tarea abre su propia terminal; se detiene con Ctrl+C o con el icono de papelera de la terminal.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "BloodTek: 1. Panel web (servidor)",
+      "detail": "Arranca inicio.py. Luego abre http://127.0.0.1:8000 en el navegador.",
+      "type": "shell",
+      "command": "./iniciar.sh",
+      "windows": { "command": ".\\INICIAR.bat" },
+      "problemMatcher": [],
+      "presentation": { "panel": "dedicated", "reveal": "always", "focus": false, "clear": true }
+    },
+    {
+      "label": "BloodTek: 2. Arduino por cable USB (puente a ThingSpeak)",
+      "detail": "Con el Arduino conectado por USB (y el Monitor Serie CERRADO): guarda cada línea JSON en datos/ y la sube al canal 1 con la clave THINGSPEAK_KEY del archivo .env (sin clave: solo local).",
+      "type": "shell",
+      "command": "./iniciar.sh --usb",
+      "windows": { "command": ".\\PUENTE_USB.bat" },
+      "problemMatcher": [],
+      "presentation": { "panel": "dedicated", "reveal": "always", "focus": true, "clear": true }
+    },
+    {
+      "label": "BloodTek: Panel + Arduino USB (las dos a la vez)",
+      "detail": "Abre las dos tareas anteriores en terminales separadas.",
+      "dependsOn": ["BloodTek: 1. Panel web (servidor)", "BloodTek: 2. Arduino por cable USB (puente a ThingSpeak)"],
+      "dependsOrder": "parallel",
+      "problemMatcher": []
+    },
+    {
+      // NUEVO (5-dic-2026): simulación en Python, sin placa (sección 5 del encargo)
+      "label": "BloodTek: Simulación Python (sin placa)",
+      "detail": "20 lecturas JSON con los mismos umbrales; guarda en datos/simulacion/.",
+      "type": "shell",
+      "command": "python3 simulacion/simulador.py --lecturas 20",
+      "windows": { "command": "python simulacion\\simulador.py --lecturas 20" },
+      "problemMatcher": [],
+      "presentation": { "panel": "dedicated", "reveal": "always", "clear": true }
+    },
+    {
+      "label": "BloodTek: Comprobar (pruebas + canales ThingSpeak)",
+      "detail": "Pruebas automáticas y lectura de los dos canales, sin publicar nada.",
+      "type": "shell",
+      "command": "./iniciar.sh --comprobar",
+      "windows": { "command": ".\\COMPROBAR.bat" },
+      "problemMatcher": [],
+      "group": "test",
+      "presentation": { "panel": "dedicated", "reveal": "always", "clear": true }
+    }
+  ]
+}
