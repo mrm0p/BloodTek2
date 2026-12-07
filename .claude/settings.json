@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Skill(update-config)",
+      "Bash(grep -nE 'setInterval|setTimeout\\\\\\([^,]+, *[0-9]{4}|REFRESCO|5000' web/app.js)",
+      "Bash(.venv/bin/python -I -c \"import json;d=json.load\\(open\\('config.local.json'\\)\\);print\\({k:\\(sorted\\(v\\) if isinstance\\(v,dict\\) else type\\(v\\).__name__\\) for k,v in d.items\\(\\)}\\)\")",
+      "Bash(python3 -I -)",
+      "Bash(timeout 180 soffice --headless --convert-to pdf nuevo.docx)",
+      "Bash(pdftotext nuevo.pdf -)",
+      "Bash(git diff *)"
+    ]
+  }
+}

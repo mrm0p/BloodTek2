@@ -1,28 +1,67 @@
-# BloodTek 2: estado actual
+# BloodTek 2: estado actual y contexto de trabajo
 
-Última actualización: 2026-12-06
+Última actualización: 2026-12-06, 22:15 UTC. Este documento basta para retomar el trabajo sin releer el proyecto.
 
-- **Fase actual:** fase 3, correcciones autorizadas una por una. P04 hecho. P08: la guía ya está al día y falta el cambio manual en ThingSpeak. P06 espera autorización: no se ha hecho commit ni push.
-- **Última fase completada:** fases 1 y 2 (auditoría y comparación). Detalle en `AUDITORIA_BLOODTEK.md`.
-- **Archivos modificados en esta sesión:** `documentacion/AUDITORIA_BLOODTEK.md`, este archivo, `documentacion/LO_QUE_FALTA.md` (paso 1.1) y, fuera del repositorio, `~/Downloads/BloodTek_Informe_Final(1).docx`: 4 cambios de D3/INT1 a D2/INT0, con respaldo en `…(1)_respaldo_antes_D2_20261206.docx`. No se tocó código.
-- **Pendiente en el informe:** su árbol de carpetas todavía muestra `sketch.ino` en Wokwi. No estaba en la autorización de P04.
-- **Pruebas ejecutadas:** unittest 67/67 OK, compilación del Uno OK (17 900 B de flash y 561 B de RAM), `py_compile` de MicroPython OK y lectura pública de los dos canales (5 campos cada uno, 0 entradas).
-- **Pruebas pendientes (manuales):** Wokwi en ejecución, puente con el Uno físico, escritura real en los canales 1 y 2, dashboard con datos reales y nueva medición de la SRAM libre.
+## 1. Qué es y qué se está haciendo
+BloodTek es un prototipo educativo IoT, no un dispositivo médico. Simula glucosa (40–250 mg/dL) y un indicador bacteriano (0–100 %) con potenciómetros. El trabajo actual es **cerrar la integración**:
 
-## Problemas pendientes
-Los IDs P01–P10 están en `AUDITORIA_BLOODTEK.md`. Los bloqueantes son P01–P03: ninguna fuente ha escrito todavía en los canales nuevos.
+```
+Arduino Uno ─USB─> puente Python ─> ThingSpeak canal 1 (3610496) ─┐
+ESP32 Wokwi (MicroPython) ─Wi-Fi─> ThingSpeak canal 2 (3610920) ─┼─> backend (inicio.py, cada 20 s) ─> SQLite ─> panel web
+```
 
-## Próxima tarea
-1. El usuario hace el paso 2 de `LO_QUE_FALTA.md` (Wokwi y la clave del canal 2) y ejecuta el puente con el Uno.
-2. Leer los dos canales: `entry_id`, field1–5 e intervalo de unos 30 s.
-3. Fase 6: comprobar el dashboard con esos datos.
+Reglas del encargo: no tocar código sin autorización por ID, no hacer commit ni push sin permiso, no mostrar claves, no publicar datos de prueba en los canales reales y no cambiar umbrales ni pines.
 
-## Decisiones técnicas vigentes
-- Pulsador en **D2/INT0** (el montaje físico no se cambia). El informe que dice D3/INT1 está desactualizado.
+## 2. Cronología de esta sesión
+1. **Fases 1 y 2, auditoría:** ver `AUDITORIA_BLOODTEK.md`, con los problemas P01–P10. No se encontraron errores de código bloqueantes.
+2. **P04:** en el informe `~/Downloads/BloodTek_Informe_Final(1).docx` el pulsador pasó de D3/INT1 a D2/INT0 (4 cambios). El respaldo es `…(1)_respaldo_antes_D2_20261206.docx`.
+3. **P08:** el paso 1.1 de `LO_QUE_FALTA.md` ya está al día. Falta que el usuario cambie el nombre del canal a mano en la web de ThingSpeak, porque no hay User API Key en el proyecto.
+4. **P06:** commit local `e950217` (20 archivos: Wokwi MicroPython, D2 en el Uno, documentos). **Sin push.**
+5. **Integración Wokwi:**
+   - Bloqueo encontrado: el proyecto Wokwi en línea, que es público, ejecutaba la versión vieja de 8 campos con la Write key de un canal antiguo.
+   - Se generó `datos/wokwi_main.py` y el usuario lo pegó en Wokwi.
+   - Se arrancó el backend.
+   - **Recorrido verificado:** las entradas 1–3 del canal 2 coinciden en ThingSpeak, SQLite, `/api/estado` y el panel.
+
+## 3. Estado por tramo
+
+| Tramo | Estado |
+|---|---|
+| Wokwi → canal 2 → backend → SQLite → panel | **VERIFICADO de extremo a extremo** (06-dic, 22:08–22:10 UTC) |
+| Uno → puente → canal 1 → backend → SQLite → panel | **VERIFICADO de extremo a extremo** (06-dic, 22:34 UTC): entradas 1–3 (119/27, NORMAL) iguales en ThingSpeak, SQLite y `/api/estado`. El Uno tenía grabado el firmware viejo (CSV y ESP-01); se le grabó el de `firmware_uno/` (commit e950217, código sin cambios) con permiso del usuario. RAM libre medida en la placa: 455 B. |
+| Pruebas automáticas | 67/67 OK. El Uno compila (17 900 B de flash, 561 B de RAM) |
+| Git | `main` va 1 commit por delante de `origin/main`. Sin seguimiento: `.claude/` (excluida a propósito). Este archivo se modificó después del commit. |
+
+## 4. Credenciales (solo dónde están, nunca los valores)
+| Clave | Canal | Archivo (todos ignorados por Git) |
+|---|---|---|
+| Write | 1 (3610496) | `.env` → `THINGSPEAK_KEY` |
+| Write | 2 (3610920) | `_archivo/wokwi_esp32_cpp/secrets.h` (fuente) y `datos/wokwi_main.py` (copia para pegar en Wokwi). Confirmada por las publicaciones reales. |
+| Read | 1 y 2 | `config.local.json` |
+
+En el repositorio, `wokwi_micropython/main.py` siempre lleva el texto de ejemplo `'PEGA_AQUI_WRITE_KEY_CANAL2'`.
+
+## 5. Pendientes, por prioridad
+1. **Seguridad:** regenerar en ThingSpeak la Write key antigua que estuvo expuesta en el Wokwi público. La del canal 2 también es visible mientras el proyecto siga público: regenerarla después de la demo y volver a generar `datos/wokwi_main.py`.
+2. **Write key del canal 1:** el usuario la pegó en el chat el 06-dic. Regenerarla en ThingSpeak y actualizar `.env` (`THINGSPEAK_KEY`).
+3. **P08:** cambiar el nombre del canal 1 a «BloodTek Arduino» en ThingSpeak (lo hace el usuario).
+4. **Informe:** su árbol de carpetas todavía muestra `sketch.ino` en Wokwi (no autorizado aún).
+5. **P07:** el remoto `github.com/mrm0p/Blootek2` no es accesible; confirmar la URL antes de cualquier push.
+6. **P09:** valorar hacer privado el proyecto Wokwi.
+
+## 6. Cómo retomar
+- Backend: `.venv/bin/python inicio.py` y abrir http://127.0.0.1:8000. Se comprueba con `/api/salud` y `/api/estado`.
+- Pruebas: `.venv/bin/python -m unittest discover -s tests`.
+- Ver un canal: `https://api.thingspeak.com/channels/<ID>/feeds.json?results=10`.
+- Compilar el Uno: `arduino-cli` del Arduino IDE (`~/Downloads/arduino-ide_2.3.10_Linux_64bit/…/arduino-cli`, placa `arduino:avr:uno`).
+
+## 7. Decisiones técnicas vigentes
+- Pulsador del Uno en **D2/INT0** (el montaje físico no se cambia).
 - Wokwi = ESP32 **MicroPython** (`wokwi_micropython/`). El C++ y el ESP-01 están archivados.
-- field3/field4 = nivel numérico (0 bajo, 1 normal, 2 alto) y field5 = alerta. No hay field6–8. Un equipo APAGADO no publica.
-- Claves: canal 1 en `.env` (`THINGSPEAK_KEY`); canal 2 solo dentro de Wokwi. No se publican datos de prueba en los canales reales.
-- Caché SQLite: esquema v2. La v1 está archivada en `database/*_v1_archivada_*`.
+- field1 glucosa, field2 bacterias, field3/field4 nivel (0 bajo, 1 normal, 2 alto), field5 alerta. No hay field6–8. Un equipo APAGADO no publica.
+- Umbrales: NORMAL con glucosa 70–140 y bacterias < 40; ALERTA con glucosa 60–180 y bacterias < 70; CRÍTICO en el resto.
+- Frecuencias: 30 s por envío (en Wokwi son de hecho 45–80 s porque la simulación va lenta), mínimo 15 s entre escrituras, backend cada 20 s, panel cada 5 s y caducidad a los 135 s.
+- Caché SQLite con esquema v2, sin duplicados (fuente + entry_id).
 
-## Documentos relacionados (no se duplican)
-`LO_QUE_FALTA.md` (pasos manuales), `PLAN_DE_PRUEBAS.md`, `CAMBIOS_CIERRE.md` (historial de cambios) y `AUDITORIA_PRE_THINGSPEAK.md` (auditoría anterior).
+## 8. Documentos relacionados (no se duplican)
+`AUDITORIA_BLOODTEK.md` (problemas P01–P10), `LO_QUE_FALTA.md` (pasos manuales), `PLAN_DE_PRUEBAS.md`, `CAMBIOS_CIERRE.md` (historial de cambios) y `AUDITORIA_PRE_THINGSPEAK.md` (auditoría anterior).

@@ -131,7 +131,10 @@ def enviar(g,b):  # NUEVO: solo glucosa y bacterias
     response=None
     gc.collect()  # MicroPython fragmenta la RAM tras muchas peticiones
     try:
-        response=requests.get(url,headers={'Connection':'close'})
+        try:  # NUEVO: tiempo limite para que una peticion colgada no congele el equipo
+            response=requests.get(url,headers={'Connection':'close'},timeout=10)  # NUEVO
+        except TypeError:  # NUEVO: versiones de requests sin 'timeout' (falla antes de conectar)
+            response=requests.get(url,headers={'Connection':'close'})
         text=response.text.strip()
         if response.status_code==200 and text.isdigit() and text!='0':  # NUEVO: cuerpo numerico distinto de "0"
             print('[THINGSPEAK] Guardado entry_id={} glucosa={} bacterias={}'.format(text,g,b))  # NUEVO
